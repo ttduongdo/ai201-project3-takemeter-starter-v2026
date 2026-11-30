@@ -487,6 +487,171 @@ Top-2 catches `complaint` on all 10 test posts on every seed and `question` on 9
 
 **Original system still works (regression check):** top-1 accuracy from the new script (0.656 / 0.625 / 0.656) matches my "Run Log — After" for the 8-epoch run exactly, so reading out the top two didn't change the model's top prediction.
 
+**Instrumentation**
+Every `predict` call appends one JSON record per post to [top2_runs.jsonl](top2_runs.jsonl). Fields:
+
+| Field | What it holds |
+|---|---|
+| `timestamp` | when the post was scored (ISO, local time) |
+| `input` | the post text that came in |
+| `status` / `error` | `ok`, or `error` with the exception type and message |
+| `top2` | the two labels and their probabilities (`null` on error) |
+| `duration_ms` | time to score that one post |
+| `model_load_ms` | time to load the model for this command (same on every record from one command) |
+| `model` | which saved model was used |
+| `true_label`, `in_top2` | only when the input is a CSV with a `label` column: the real label, and whether it is in `top2` |
+
+Failures are logged too: a blank or empty post is rejected with a `ValueError`, and a missing model writes an error record before exiting.
+
+#### Sample run
+
+```
+python top2.py predict --csv test_split.csv --limit 10
+```
+
+
+```json
+{
+  "timestamp": "2026-11-30T06:05:32.279",
+  "input": "Do you have any strategy? — Hey guys! I was wondering if there’s a str…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "complaint", "prob": 0.4388}, {"label": "question", "prob": 0.2734}],
+  "duration_ms": 1335.7,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "question",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.299",
+  "input": "Which location is the most 'upgrade' heavy? — Mumbai has been a nightm…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "question", "prob": 0.532}, {"label": "complaint", "prob": 0.2963}],
+  "duration_ms": 19.2,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "question",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.320",
+  "input": "New York: Serve 100 Clam Chowder — Got this task today and thought to …",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "complaint", "prob": 0.3327}, {"label": "question", "prob": 0.3035}],
+  "duration_ms": 20.9,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "tip",
+  "in_top2": false
+}
+{
+  "timestamp": "2026-11-30T06:05:32.346",
+  "input": "Hit and trial findings for daily challenge - Serve 100 Bowls of Beans …",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "tip", "prob": 0.5731}, {"label": "question", "prob": 0.2026}],
+  "duration_ms": 25.1,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "tip",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.367",
+  "input": "Annoying uncloseable ads — Anyone else getting those “Township” ads wh…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "complaint", "prob": 0.4459}, {"label": "question", "prob": 0.3653}],
+  "duration_ms": 20.6,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "complaint",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.395",
+  "input": "Anybody else feel like the ads have become annoyingly long lately? — L…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "complaint", "prob": 0.5099}, {"label": "question", "prob": 0.3472}],
+  "duration_ms": 28.0,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "complaint",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.422",
+  "input": "how to complete this task? — https://preview.redd.it/9pat4z1bicld1.png…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "tip", "prob": 0.3485}, {"label": "question", "prob": 0.3355}],
+  "duration_ms": 27.5,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "question",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.443",
+  "input": "95 smiles task Manila — I was able to complete this task at level 40 a…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "tip", "prob": 0.5946}, {"label": "question", "prob": 0.1669}],
+  "duration_ms": 20.0,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "tip",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.469",
+  "input": "Mexico City chefs challenge — need advice: I’m fairly new to this game…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "tip", "prob": 0.3339}, {"label": "question", "prob": 0.3283}],
+  "duration_ms": 26.2,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "question",
+  "in_top2": true
+}
+{
+  "timestamp": "2026-11-30T06:05:32.489",
+  "input": "Shanghai: Pass a level without serving any mooncakes — I had success w…",
+  "status": "ok",
+  "error": null,
+  "top2": [{"label": "tip", "prob": 0.488}, {"label": "question", "prob": 0.2121}],
+  "duration_ms": 19.7,
+  "model_load_ms": 73.0,
+  "model": "models/seed_42",
+  "true_label": "tip",
+  "in_top2": true
+}
+```
+
+One failed run, from `python top2.py predict ""`:
+
+```json
+{
+  "timestamp": "2026-11-30T06:05:36.805",
+  "input": "",
+  "status": "error",
+  "error": "ValueError: empty input rejected",
+  "top2": null,
+  "duration_ms": 0.0,
+  "model_load_ms": 53.7,
+  "model": "models/seed_42"
+}
+```
+
+The first post takes 1336 ms (one-time warmup); the next 9 take 19–28 ms. The true label is in the top 2 for 9 of these 10 posts. 
+The one miss is the `tip` post "New York: Serve 100 Clam Chowder", scored `complaint 0.33, question 0.30`.
+
+
 ---
 
 

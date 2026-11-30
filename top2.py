@@ -8,6 +8,7 @@ Usage
   python top2.py evaluate                  # train 3 seeds, measure top-2 hit rate, write log
   python top2.py predict "some post text"  # top-2 labels for any post (needs `evaluate` first)
   python top2.py predict -f posts.txt      # one post per line
+  python top2.py predict --csv test_split.csv --limit 10   # CSV `text` column; `label` column adds in_top2 to the log
 
 Models are cached in models/seed_<n>/ (gitignored). `evaluate` appends to top2_log.txt; `predict` appends one JSON record per post to top2_runs.jsonl.
 
@@ -185,8 +186,12 @@ def write_record(**fields):
     return record
 
 
-def predict(texts):
-    """Top 2 labels per post. Logs one record each: input, output, duration, status."""
+def predict(texts, true_labels=None):
+    """Top 2 labels per post. Logs one record each: input, output, duration, status.
+
+    If true_labels is given (from a CSV `label` column), each record also holds
+    true_label and in_top2, so the log itself is evidence for the top-2 claim.
+    """
     path = MODEL_DIR / f"seed_{PREDICT_SEED}"
     if not path.exists():
         msg = f"No model at {path}. Run `python top2.py evaluate` first."
@@ -198,7 +203,8 @@ def predict(texts):
     model = AutoModelForSequenceClassification.from_pretrained(path)
     load_ms = round((time.perf_counter() - t0) * 1000, 1)
 
-    for text in texts:
+    for n, text in enumerate(texts):
+        true = true_labels[n] if true_labels else None
         start = time.perf_counter()
         try:
             if not text or not text.strip():
@@ -209,9 +215,13 @@ def predict(texts):
         except Exception as e:      # a failed post still leaves a record
             status, error, top2 = "error", f"{type(e).__name__}: {e}", None
             print(f"ERROR ({error})  | {str(text)[:80]!r}")
+        extra = {}
+        if true is not None:
+            extra = {"true_label": true,
+                     "in_top2": bool(top2 and true in [t["label"] for t in top2])}
         write_record(input=text, status=status, error=error, top2=top2,
                      duration_ms=round((time.perf_counter() - start) * 1000, 1),
-                     model_load_ms=load_ms, model=str(path))
+                     model_load_ms=load_ms, model=str(path), **extra)
 
 
 if __name__ == "__main__":
@@ -220,13 +230,21 @@ if __name__ == "__main__":
     sub.add_parser("evaluate")
     p = sub.add_parser("predict")
     p.add_argument("text", nargs="?")
-    p.add_argument("-f", "--file")
+    p.add_argument("-f", "--file", help="text file, one post per line")
+    p.add_argument("--csv", help="CSV with a `text` column (and optionally `label`)")
+    p.add_argument("--limit", type=int, help="only the first N rows of --csv")
     a = ap.parse_args()
     if a.cmd == "evaluate":
         evaluate()
+    elif a.csv:
+        # dtype=str / no NA parsing: an empty text cell stays "" so predict() rejects and logs it
+        d = pd.read_csv(a.csv, dtype=str, keep_default_na=False)
+        if a.limit:
+            d = d.head(a.limit)
+        predict(d["text"].tolist(), d["label"].tolist() if "label" in d else None)
     else:
         # splitlines keeps blank lines on purpose, so predict() rejects and logs them
         texts = Path(a.file).read_text().splitlines() if a.file else [a.text] if a.text is not None else []
         if not texts:
-            sys.exit("Give a post as text or with -f file.")
+            sys.exit("Give a post as text, -f file, or --csv file.")
         predict(texts)
