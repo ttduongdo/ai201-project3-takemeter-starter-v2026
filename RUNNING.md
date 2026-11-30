@@ -329,3 +329,50 @@ before you push.
 
 **Do not delete and recreate this repository.** You submit the same URL both
 units.
+
+---
+
+## Capstone — running the top-2 extension (Path B: local, with logs)
+
+`top2.py` returns a post's 2 most likely labels with probabilities. It runs
+on your machine and every run writes a
+record to `top2_runs.jsonl` (see **Instrumentation** in README).
+
+### How to Start
+
+From a fresh clone:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+python top2.py evaluate        # once: trains the 3 seeds (about 30 s each on Apple Silicon), saves models/, writes top2_log.txt
+python top2.py predict "Why isn't my bacon fryer working? is this a glitch?"
+```
+
+### Expected output
+
+```
+question 0.56, complaint 0.27  | "Why isn't my bacon fryer working? is this a glitch?"
+```
+
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `python top2.py predict "post text"` | Top two labels for one post |
+| `python top2.py predict -f posts.txt` | One post per line; blank lines are rejected and logged |
+| `python top2.py predict --csv test_split.csv --limit 10` | Posts from a CSV `text` column; a `label` column adds `true_label` and `in_top2` to the log |
+| `python top2.py evaluate` | Retrains 3 seeds and measures how often the true label is in the top two |
+
+`predict` uses the seed 42 model
+
+### Logs
+
+- `top2_runs.jsonl`: one JSON object per post scored by `predict`, including
+  failed ones. Read it back with
+  `pd.read_json("top2_runs.jsonl", lines=True)`.
+- `top2_log.txt` and `top2_results.json`: written by `evaluate`.
+
