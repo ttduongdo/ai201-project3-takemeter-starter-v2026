@@ -652,6 +652,20 @@ The first post takes 1336 ms (one-time warmup); the next 9 take 19–28 ms. The 
 The one miss is the `tip` post "New York: Serve 100 Clam Chowder", scored `complaint 0.33, question 0.30`.
 
 
+**What It Costs**
+
+Measured by running `python top2.py predict --csv test_split.csv --limit 10` x 10 times (100 posts), timing each command and reading per-post times from the log.
+
+| Measure | Result over 10 commands |
+|---|---|
+| Whole command, wall clock | mean 4.87 s (one cold run 8.64 s) |
+| Model load | mean 60 ms |
+| First post in a command | mean 150 ms |
+| Each later post | mean 23.6 ms (17.6–53.3 ms) |
+| 100 people a day, one command each | 100 × 4.87 s = 487 s, about 8 minutes |
+| 100 posts in one command | about 4 s startup + 0.15 s + 99 × 0.0236 s ≈ 6.5 s |
+
+
 ---
 
 
