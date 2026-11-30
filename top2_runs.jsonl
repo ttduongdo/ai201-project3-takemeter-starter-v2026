@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-30T05:58:38.529", "input": "Why isn't my bacon fryer working? is this a glitch?", "status": "ok", "error": null, "top2": [{"label": "question", "prob": 0.5608}, {"label": "complaint", "prob": 0.2654}], "duration_ms": 1558.6, "model_load_ms": 76.8, "model": "models/seed_42"}
+{"timestamp": "2026-11-30T05:58:43.173", "input": "   ", "status": "error", "error": "ValueError: empty input rejected", "top2": null, "duration_ms": 0.0, "model_load_ms": 59.7, "model": "models/seed_42"}

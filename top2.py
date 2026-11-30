@@ -9,7 +9,7 @@ Usage
   python top2.py predict "some post text"  # top-2 labels for any post (needs `evaluate` first)
   python top2.py predict -f posts.txt      # one post per line
 
-Models are cached in models/seed_<n>/ (gitignored). Every run appends to top2_log.txt.
+Models are cached in models/seed_<n>/ (gitignored). `evaluate` appends to top2_log.txt; `predict` appends one JSON record per post to top2_runs.jsonl.
 
 What is FROM BEFORE vs. NEW in this file
   From takemeter.ipynb (copied, because notebook cells can't be imported):
@@ -28,6 +28,7 @@ What is FROM BEFORE vs. NEW in this file
 import argparse
 import json
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -52,6 +53,7 @@ CSV = "labels.csv"
 PREDICT_SEED = 42
 LOG = Path("top2_log.txt")
 RESULTS = Path("top2_results.json")
+RUNS_LOG = Path("top2_runs.jsonl")   # structured log: one JSON record per predict call
 MODEL_DIR = Path("models")
 
 
@@ -175,16 +177,41 @@ def evaluate():
     log(f"Wrote {RESULTS} and appended to {LOG}.")
 
 
+# NEW: JSON log
+def write_record(**fields):
+    record = {"timestamp": datetime.now().isoformat(timespec="milliseconds"), **fields}
+    with RUNS_LOG.open("a") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return record
+
+
 def predict(texts):
+    """Top 2 labels per post. Logs one record each: input, output, duration, status."""
     path = MODEL_DIR / f"seed_{PREDICT_SEED}"
     if not path.exists():
-        sys.exit(f"No model at {path}. Run `python top2.py evaluate` first.")
+        msg = f"No model at {path}. Run `python top2.py evaluate` first."
+        write_record(input=None, status="error", error=msg, top2=None, duration_ms=0)
+        sys.exit(msg)
+
+    t0 = time.perf_counter()
     tok = AutoTokenizer.from_pretrained(path)
     model = AutoModelForSequenceClassification.from_pretrained(path)
-    probs = probabilities(model, tok, texts)
-    for text, p in zip(texts, probs):
-        pairs = top_two(p)
-        log(f"{fmt(pairs)}  | {text[:80]!r}")
+    load_ms = round((time.perf_counter() - t0) * 1000, 1)
+
+    for text in texts:
+        start = time.perf_counter()
+        try:
+            if not text or not text.strip():
+                raise ValueError("empty input rejected")
+            pairs = top_two(probabilities(model, tok, [text])[0])
+            status, error, top2 = "ok", None, [{"label": l, "prob": round(p, 4)} for l, p in pairs]
+            print(f"{fmt(pairs)}  | {text[:80]!r}")
+        except Exception as e:      # a failed post still leaves a record
+            status, error, top2 = "error", f"{type(e).__name__}: {e}", None
+            print(f"ERROR ({error})  | {str(text)[:80]!r}")
+        write_record(input=text, status=status, error=error, top2=top2,
+                     duration_ms=round((time.perf_counter() - start) * 1000, 1),
+                     model_load_ms=load_ms, model=str(path))
 
 
 if __name__ == "__main__":
@@ -198,7 +225,8 @@ if __name__ == "__main__":
     if a.cmd == "evaluate":
         evaluate()
     else:
-        texts = Path(a.file).read_text().splitlines() if a.file else [a.text] if a.text else []
+        # splitlines keeps blank lines on purpose, so predict() rejects and logs them
+        texts = Path(a.file).read_text().splitlines() if a.file else [a.text] if a.text is not None else []
         if not texts:
             sys.exit("Give a post as text or with -f file.")
-        predict([t for t in texts if t.strip()])
+        predict(texts)
