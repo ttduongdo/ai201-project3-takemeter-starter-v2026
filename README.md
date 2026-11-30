@@ -455,7 +455,37 @@ TakeMeter (the r/airplanechefs classifier), now able to return its top two label
 
 **The Shape**
 Shape C: Given a post, the classifier returns its two most likely labels and their probabilities, for example `question 0.52, complaint 0.41`, so a post on the question/complaint boundary shows both readings. My evidence is how often the true label is among the two returned.
-Out of scope: Not retraining/changing the model, adding labels or data, and not building a new interfacd. It runs as a command-line script with a log file.
+Out of scope: Not retraining/changing the model, adding labels or data, and not building a new interface. It runs as a command-line script with a log file.
+
+**The Build**
+Run the extension script [top2.py](top2.py):
+
+```bash
+python top2.py evaluate                   # train the 3 seeds, measure how often the true label is in the top 2
+python top2.py predict "post text"        # top 2 labels + probabilities
+```
+
+### Example output:
+
+```
+question 0.53, complaint 0.31  | "Why isn't my bacon fryer working? I can't do a second round, is this a glitch?"
+```
+
+- **What's new:** a softmax over the model's 4 scores, keeping the best two. `evaluate` reports top-1 and top-2 accuracy per seed and per label, how many top-1 misses the second label rescues, and lists every post where the true label is not in the top two. Trained models are cached in `models/seed_<n>/` (gitignored) so `predict` doesn't retrain but reuses seed 42.
+- **Output files:** [top2_log.txt](top2_log.txt) and [top2_results.json](top2_results.json).
+
+### First results (true label among the 2 returned):
+
+| Seed | Top-1 | Top-2 | Top-1 misses rescued by 2nd label |
+|---|---|---|---|
+| 42 | 0.656 | 0.812 | 5 of 11 |
+| 7 | 0.625 | 0.844 | 7 of 12 |
+| 2024 | 0.656 | 0.875 | 7 of 11 |
+| Mean | 0.646 | 0.844 | |
+
+Top-2 catches `complaint` on all 10 test posts on every seed and `question` on 9 or 10, but `milestone` stays at 0.00, 0.00 and 0.33, the same as top-1. The returned pair helps on the `question`/`complaint` boundary but does nothing for the label the model couldn't learn.
+
+**Original system still works (regression check):** top-1 accuracy from the new script (0.656 / 0.625 / 0.656) matches my "Run Log — After" for the 8-epoch run exactly, so reading out the top two didn't change the model's top prediction.
 
 ---
 
