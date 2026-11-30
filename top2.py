@@ -104,3 +104,101 @@ def train(train_df, val_df, seed):
     return trainer.model, tok
 
 
+# ── NEW: top-2 extension ──
+def probabilities(model, tok, texts):
+    """Softmax probabilities, shape (n_posts, n_labels)."""
+    model.eval()
+    device = next(model.parameters()).device
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(texts), 32):
+            enc = tok(list(texts[i:i + 32]), truncation=True, padding=True,
+                      max_length=MAX_LENGTH, return_tensors="pt").to(device)
+            out.append(torch.softmax(model(**enc).logits, dim=-1).cpu().numpy())
+    return np.concatenate(out)
+
+
+def top_two(probs):
+    """[(label, prob), (label, prob)] for one row of probabilities."""
+    idx = np.argsort(probs)[::-1][:2]
+    return [(LABELS[i], float(probs[i])) for i in idx]
+
+
+def fmt(pairs):
+    return ", ".join(f"{l} {p:.2f}" for l, p in pairs)
+
+
+def evaluate():
+    df = pd.read_csv(CSV)
+    log(f"\n=== evaluate  {datetime.now():%Y-%m-%d %H:%M}  "
+        f"({EPOCHS} epochs, lr {LEARNING_RATE}, batch {BATCH_SIZE}) ===")
+    results = []
+    for seed in SEEDS:
+        tr, va, te = split_dataset(df, seed)
+        model, tok = train(tr, va, seed)
+        model.save_pretrained(MODEL_DIR / f"seed_{seed}")
+        tok.save_pretrained(MODEL_DIR / f"seed_{seed}")
+
+        probs = probabilities(model, tok, te["text"].tolist())
+        gold = te["label"].map({l: i for i, l in enumerate(LABELS)}).to_numpy()
+        order = np.argsort(-probs, axis=1)
+        top1 = float((order[:, 0] == gold).mean())
+        in_top2 = (order[:, :2] == gold[:, None]).any(axis=1)
+        top2 = float(in_top2.mean())
+
+        # Where top-1 is wrong, how often does the second label rescue it?
+        wrong = order[:, 0] != gold
+        rescued = int((wrong & in_top2).sum())
+
+        log(f"\nseed {seed}: n_test={len(te)}  top-1 {top1:.3f}  top-2 {top2:.3f}  "
+            f"(top-2 rescued {rescued} of {int(wrong.sum())} top-1 misses)")
+        per_label = {}
+        for i, l in enumerate(LABELS):
+            m = gold == i
+            if m.any():
+                per_label[l] = {"n": int(m.sum()), "top1": float((order[m, 0] == i).mean()),
+                                "top2": float(in_top2[m].mean())}
+                log(f"  {l:<10} n={int(m.sum()):<3} top-1 {per_label[l]['top1']:.2f}  "
+                    f"top-2 {per_label[l]['top2']:.2f}")
+
+        log("  misses (true label -> top two):")
+        for j in np.where(~in_top2)[0]:
+            log(f"    [{te['label'][j]}] -> {fmt(top_two(probs[j]))} | {te['text'][j][:70]!r}")
+
+        results.append({"seed": seed, "n_test": len(te), "top1": top1, "top2": top2,
+                        "rescued": rescued, "top1_misses": int(wrong.sum()), "per_label": per_label})
+
+    log("\nSummary (mean over seeds): "
+        f"top-1 {np.mean([r['top1'] for r in results]):.3f}  "
+        f"top-2 {np.mean([r['top2'] for r in results]):.3f}")
+    RESULTS.write_text(json.dumps(results, indent=2))
+    log(f"Wrote {RESULTS} and appended to {LOG}.")
+
+
+def predict(texts):
+    path = MODEL_DIR / f"seed_{PREDICT_SEED}"
+    if not path.exists():
+        sys.exit(f"No model at {path}. Run `python top2.py evaluate` first.")
+    tok = AutoTokenizer.from_pretrained(path)
+    model = AutoModelForSequenceClassification.from_pretrained(path)
+    probs = probabilities(model, tok, texts)
+    for text, p in zip(texts, probs):
+        pairs = top_two(p)
+        log(f"{fmt(pairs)}  | {text[:80]!r}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("evaluate")
+    p = sub.add_parser("predict")
+    p.add_argument("text", nargs="?")
+    p.add_argument("-f", "--file")
+    a = ap.parse_args()
+    if a.cmd == "evaluate":
+        evaluate()
+    else:
+        texts = Path(a.file).read_text().splitlines() if a.file else [a.text] if a.text else []
+        if not texts:
+            sys.exit("Give a post as text or with -f file.")
+        predict([t for t in texts if t.strip()])
