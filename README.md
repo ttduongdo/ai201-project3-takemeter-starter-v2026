@@ -448,4 +448,17 @@ of next unit's variance. -->
 
 ---
 
+## Capstone
+
+**What This Extends**
+TakeMeter (the r/airplanechefs classifier), now able to return its top two labels with probabilities for any post, not just one label.
+
+**The Shape**
+Shape C: Given a post, the classifier returns its two most likely labels and their probabilities, for example `question 0.52, complaint 0.41`, so a post on the question/complaint boundary shows both readings. My evidence is how often the true label is among the two returned.
+Out of scope: Not retraining/changing the model, adding labels or data, and not building a new interfacd. It runs as a command-line script with a log file.
+
+---
+
+
+
 📖 **How to run this project: [RUNNING.md](RUNNING.md)**
