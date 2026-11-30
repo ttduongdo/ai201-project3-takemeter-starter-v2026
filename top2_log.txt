@@ -1,0 +1,42 @@
+
+=== evaluate  2026-11-30 05:45  (8 epochs, lr 2e-05, batch 16) ===
+
+seed 42: n_test=32  top-1 0.656  top-2 0.812  (top-2 rescued 5 of 11 top-1 misses)
+  tip        n=9   top-1 0.67  top-2 0.67
+  complaint  n=10  top-1 1.00  top-2 1.00
+  milestone  n=3   top-1 0.00  top-2 0.00
+  question   n=10  top-1 0.50  top-2 1.00
+  misses (true label -> top two):
+    [tip] -> complaint 0.33, question 0.30 | 'New York: Serve 100 Clam Chowder — Got this task today and thought to '
+    [milestone] -> question 0.32, complaint 0.27 | 'Finally cleared New York with all 3 stars — Woop woop , with all the e'
+    [tip] -> complaint 0.44, question 0.26 | 'It is fixed now for me! — After the update of Buenos Aires it was not '
+    [tip] -> question 0.39, complaint 0.37 | 'Cooking go - a rip-off? — Got an ad that looked like AI slop Airplane '
+    [milestone] -> question 0.37, complaint 0.32 | 'Finished all airports 🛫 — Now trying to get 5 stars in all levels 😂 bu'
+    [milestone] -> complaint 0.39, question 0.35 | 'Finally.. — This was the single worst airport I’ve had to 3 star, bar '
+
+seed 7: n_test=32  top-1 0.625  top-2 0.844  (top-2 rescued 7 of 12 top-1 misses)
+  tip        n=9   top-1 0.67  top-2 0.89
+  complaint  n=10  top-1 0.70  top-2 1.00
+  milestone  n=3   top-1 0.00  top-2 0.00
+  question   n=10  top-1 0.70  top-2 0.90
+  misses (true label -> top two):
+    [milestone] -> complaint 0.50, question 0.29 | "Don't miss any smiles for an entire level achieved — I thought this wa"
+    [milestone] -> complaint 0.42, question 0.41 | 'Denver — This really could just be me but… does anyone ever replay Den'
+    [question] -> tip 0.45, complaint 0.28 | 'Sapporo Airport Tasks — Can someone tell me which levels in Sapporo ai'
+    [tip] -> complaint 0.40, question 0.26 | 'Cooking go - a rip-off? — Got an ad that looked like AI slop Airplane '
+    [milestone] -> complaint 0.44, question 0.35 | "finished every airport — i've 3-starred every airport, now I don't kno"
+
+seed 2024: n_test=32  top-1 0.656  top-2 0.875  (top-2 rescued 7 of 11 top-1 misses)
+  tip        n=9   top-1 0.78  top-2 0.89
+  complaint  n=10  top-1 0.60  top-2 1.00
+  milestone  n=3   top-1 0.33  top-2 0.33
+  question   n=10  top-1 0.70  top-2 0.90
+  misses (true label -> top two):
+    [milestone] -> tip 0.35, complaint 0.25 | 'finally finished Mumbai lvl 50!!! — had to use 3 souvenirs to complete'
+    [milestone] -> complaint 0.41, question 0.29 | 'All airports done ✅ What to do now? — I’m done with all the airports. '
+    [tip] -> complaint 0.52, question 0.30 | 'Daily Rewards Glitch — Has anybody seen the glitch where all the daily'
+    [question] -> tip 0.44, complaint 0.24 | 'Sapporo Airport Tasks — Can someone tell me which levels in Sapporo ai'
+
+Summary (mean over seeds): top-1 0.646  top-2 0.844
+Wrote top2_results.json and appended to top2_log.txt.
+question 0.53, complaint 0.31  | "Why isn't my bacon fryer working? I can't do a second round, is this a glitch?"
